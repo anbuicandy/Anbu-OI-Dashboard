@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Index · Open Interest Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A0E14;
+    --surface:#12181F;
+    --surface-alt:#1B222B;
+    --border:#232B35;
+    --text:#E8EDF2;
+    --muted:#7A8699;
+    --call:#F2B84B;
+    --call-dim:#5A4A2A;
+    --put:#35D6C4;
+    --put-dim:#1E4A45;
+    --accent:#C081FF;
+    --danger:#FF6161;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(192,129,255,0.10), transparent 60%),
+      radial-gradient(ellipse 700px 400px at 100% 0%, rgba(53,214,196,0.07), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    padding:28px 20px 60px;
+  }
+  .wrap{ max-width:980px; margin:0 auto; }
+
+  /* Header */
+  .header{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:16px; margin-bottom:22px; }
+  .titleblock .eyebrow{
+    font-family:'JetBrains Mono', monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase;
+    color:var(--muted); margin-bottom:6px; display:flex; align-items:center; gap:8px;
+  }
+  .pulse{ width:7px; height:7px; border-radius:50%; background:var(--put); box-shadow:0 0 0 0 rgba(53,214,196,0.6); animation:pulse 2s infinite; }
+  @keyframes pulse{
+    0%{ box-shadow:0 0 0 0 rgba(53,214,196,0.55);}
+    70%{ box-shadow:0 0 0 7px rgba(53,214,196,0);}
+    100%{ box-shadow:0 0 0 0 rgba(53,214,196,0);}
+  }
+  h1{ font-family:'Space Grotesk', sans-serif; font-weight:600; font-size:26px; letter-spacing:-0.01em; }
+  h1 span{ color:var(--muted); font-weight:400; }
+  .subline{ font-family:'JetBrains Mono', monospace; font-size:11.5px; color:var(--muted); margin-top:6px; }
+
+  .tabs{ display:flex; gap:6px; background:var(--surface); padding:5px; border-radius:11px; border:1px solid var(--border); }
+  .tab{
+    font-family:'JetBrains Mono', monospace; font-size:12px; padding:8px 13px; border-radius:8px; cursor:pointer;
+    color:var(--muted); transition:all .18s ease; user-select:none; white-space:nowrap;
+  }
+  .tab:hover{ color:var(--text); }
+  .tab.active{ background:var(--surface-alt); color:var(--text); box-shadow:inset 0 0 0 1px var(--border); }
+
+  /* Stat cards */
+  .stats{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:22px; }
+  @media(max-width:820px){ .stats{ grid-template-columns:repeat(2,1fr);} }
+  .card{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px 16px; position:relative; overflow:hidden; }
+  .card .label{ font-family:'JetBrains Mono', monospace; font-size:10px; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+  .card .value{ font-family:'Space Grotesk', sans-serif; font-size:21px; font-weight:600; letter-spacing:-0.01em; }
+  .card .delta{ font-family:'JetBrains Mono', monospace; font-size:11px; margin-top:5px; }
+  .up{ color:var(--put); } .down{ color:var(--danger); }
+  .card.maxpain .value{ color:var(--accent); }
+  .card.maxpain::after{
+    content:''; position:absolute; right:-20px; top:-20px; width:70px; height:70px; border-radius:50%;
+    background:radial-gradient(circle, rgba(192,129,255,0.18), transparent 70%);
+  }
+
+  /* Panel */
+  .panel{ background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:18px; }
+  .panel-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:10px;}
+  .panel-title{ font-family:'Space Grotesk', sans-serif; font-size:15px; font-weight:600; }
+  .legend{ display:flex; gap:16px; font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--muted); }
+  .legend span{ display:inline-flex; align-items:center; gap:6px; }
+  .dot{ width:8px; height:8px; border-radius:2px; display:inline-block; }
+  .dot.call{ background:var(--call); } .dot.put{ background:var(--put); }
+
+  .panel-sub{ font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--muted); margin-bottom:16px; }
+
+  #chartHost{ width:100%; }
+  .strike-row{ display:flex; align-items:center; height:26px; }
+  .bar-track{ flex:1; position:relative; height:14px; }
+  .bar{ position:absolute; top:0; height:14px; border-radius:3px; transition:width .5s ease; }
+  .bar.call{ right:50%; background:linear-gradient(90deg, rgba(242,184,75,0.25), var(--call)); border-radius:3px 0 0 3px;}
+  .bar.put{ left:50%; background:linear-gradient(90deg, var(--put), rgba(53,214,196,0.25)); border-radius:0 3px 3px 0;}
+  .strike-label{ font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--muted); width:70px; text-align:center; flex-shrink:0; }
+  .strike-row.atm .strike-label{ color:var(--text); font-weight:600; }
+  .strike-row.atm{ background:rgba(232,237,242,0.03); border-radius:6px; }
+  .strike-row.maxpain-row .strike-label{ color:var(--accent); font-weight:700; }
+  .maxpain-marker{ position:absolute; left:50%; top:-3px; bottom:-3px; width:1px; background:var(--accent); opacity:0.5; pointer-events:none;}
+
+  /* PCR gauge */
+  .pcr-row{ display:flex; align-items:center; gap:16px; }
+  .pcr-track{ flex:1; height:8px; border-radius:4px; background:linear-gradient(90deg, var(--danger), var(--surface-alt) 50%, var(--put)); position:relative; }
+  .pcr-marker{ position:absolute; top:-5px; width:2px; height:18px; background:var(--text); border-radius:1px; transition:left .5s ease; }
+  .pcr-scale{ display:flex; justify-content:space-between; font-family:'JetBrains Mono', monospace; font-size:10px; color:var(--muted); margin-top:6px; }
+
+  /* Sparkline footer row */
+  .foot-row{ display:flex; justify-content:space-between; align-items:center; margin-top:8px; flex-wrap:wrap; gap:10px;}
+  .bucket-timer{ font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--muted); }
+  .bucket-timer b{ color:var(--accent); }
+
+  .disclaimer{ font-family:'JetBrains Mono', monospace; font-size:10.5px; color:var(--muted); text-align:center; margin-top:22px; line-height:1.6; opacity:0.75; }
+  .disclaimer b{ color:var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <div class="titleblock">
+      <div class="eyebrow"><span class="pulse"></span>LIVE · SIMULATED FEED</div>
+      <h1 id="mainTitle">Nifty <span>· Open Interest</span></h1>
+      <div class="subline" id="subline">refresh every 60s · 15-min trend buckets · Saturday, 18 July 2026</div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Call OI vs Put OI &nbsp;·&nbsp; by strike</div>
+      <div class="legend">
+        <span><i class="dot call"></i>Call OI</span>
+        <span><i class="dot put"></i>Put OI</span>
+        <span style="color:var(--accent)">┊ Max Pain</span>
+      </div>
+    </div>
+    <div class="panel-sub" id="rangeSub">Strikes centered on ATM · lots in lakhs</div>
+    <div id="chartHost"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Put / Call Ratio</div>
+      <div class="legend" id="pcrReadout"></div>
+    </div>
+    <div class="pcr-row">
+      <div class="pcr-track"><div class="pcr-marker" id="pcrMarker"></div></div>
+    </div>
+    <div class="pcr-scale"><span>0.0 · Bearish</span><span>1.0 · Neutral</span><span>2.0 · Bullish</span></div>
+    <div class="foot-row">
+      <div class="bucket-timer">Next 15-min bucket in <b id="bucketTimer">12:00</b></div>
+      <div class="bucket-timer" id="lastUpdated">Updated just now</div>
+    </div>
+  </div>
+
+  <div class="disclaimer">
+    <b>Demo dashboard</b> — layout and interactions modeled on oi-glow.lovable.app. Data shown is a simulated random walk, not a live Upstox feed.<br>
+    To wire in real numbers: Upstox's option-chain data loads from an internal endpoint that isn't part of their public Trading API and blocks cross-origin browser requests, so this artifact can't call it directly.<br>
+    Point <code id="apiHint">fetchLiveData()</code> in the code at your own backend/proxy that forwards Upstox Trading API responses to go fully live.
+  </div>
+
+</div>
+
+<script>
+(function(){
+  const INDICES = {
+    NIFTY:    { label:"Nifty",      spot:25142.30, step:50,  strikes:11, lot:"L" },
+    BANKNIFTY:{ label:"BankNifty",  spot:56830.15, step:100, strikes:11, lot:"L" },
+    SENSEX:   { label:"Sensex",     spot:82415.60, step:100, strikes:11, lot:"L" },
+  };
+
+  let current = "NIFTY";
+  let state = {};      // per-index simulated OI state
+  let pcrHistory = {};
+
+  function seedIndex(key){
+    const cfg = INDICES[key];
+    const atmStrike = Math.round(cfg.spot / cfg.step) * cfg.step;
+    const strikes = [];
+    const half = Math.floor(cfg.strikes/2);
+    for(let i=-half;i<=half;i++){
+      strikes.push(atmStrike + i*cfg.step);
+    }
+    const rows = strikes.map((strike,i)=>{
+      const distance = Math.abs(i-half);
+      const base = 180 - distance*12 + Math.random()*20;
+      return {
+        strike,
+        callOI: Math.max(20, base + (i>half? -25:25) + Math.random()*40),
+        putOI:  Math.max(20, base + (i<half? -25:25) + Math.random()*40),
+      };
+    });
+    const totalCall = rows.reduce((s,r)=>s+r.callOI,0);
+    const totalPut = rows.reduce((s,r)=>s+r.putOI,0);
+    state[key] = {
+      spot: cfg.spot,
+      atmStrike,
+      rows,
+      callChange: (Math.random()*8+2),
+      putChange: (Math.random()*8+2),
+      pcr: totalPut/totalCall,
+    };
+    pcrHistory[key] = [state[key].pcr];
+  }
+
+  Object.keys(INDICES).forEach(seedIndex);
+
+  function tick(key){
+    const s = state[key];
+    s.spot += (Math.random()-0.5) * (INDICES[key].step*0.6);
+    s.rows.forEach(r=>{
+      r.callOI = Math.max(15, r.callOI + (Math.random()-0.48)*9);
+      r.putOI  = Math.max(15, r.putOI + (Math.random()-0.48)*9);
+    });
+    s.callChange += (Math.random()-0.5)*1.4;
+    s.putChange += (Math.random()-0.5)*1.4;
+    const totalCall = s.rows.reduce((a,r)=>a+r.callOI,0);
+    const totalPut = s.rows.reduce((a,r)=>a+r.putOI,0);
+    s.pcr = totalPut/totalCall;
+    pcrHistory[key].push(s.pcr);
+    if(pcrHistory[key].length>30) pcrHistory[key].shift();
+  }
+
+  function maxPainStrike(rows){
+    // approximate max pain: strike minimizing total writer loss
+    let best = null, bestLoss = Infinity;
+    rows.forEach(target=>{
+      let loss = 0;
+      rows.forEach(r=>{
+        if(r.strike < target.strike) loss += (target.strike - r.strike) * r.callOI;
+        if(r.strike > target.strike) loss += (r.strike - target.strike) * r.putOI;
+      });
+      if(loss < bestLoss){ bestLoss = loss; best = target.strike; }
+    });
+    return best;
+  }
+
+  function fmt(n, d=2){ return n.toLocaleString('en-IN', {minimumFractionDigits:d, maximumFractionDigits:d}); }
+
+  function buildTabs(){
+    const el = document.getElementById('tabs');
+    el.innerHTML = '';
+    Object.keys(INDICES).forEach(key=>{
+      const t = document.createElement('div');
+      t.className = 'tab' + (key===current?' active':'');
+      t.textContent = INDICES[key].label;
+      t.onclick = ()=>{ current = key; render(); };
+      el.appendChild(t);
+    });
+  }
+
+  function render(){
+    buildTabs();
+    const cfg = INDICES[current];
+    const s = state[current];
+    const mp = maxPainStrike(s.rows);
+
+    document.getElementById('mainTitle').innerHTML = cfg.label + ' <span>· Open Interest</span>';
+
+    // stat cards
+    const callTrend = s.callChange >= 0 ? 'up' : 'down';
+    const putTrend = s.putChange >= 0 ? 'up' : 'down';
+    document.getElementById('stats').innerHTML = `
+      <div class="card">
+        <div class="label">Spot</div>
+        <div class="value">${fmt(s.spot)}</div>
+        <div class="delta" style="color:var(--muted)">${cfg.label}</div>
+      </div>
+      <div class="card">
+        <div class="label">Call Change</div>
+        <div class="value">${fmt(Math.abs(s.callChange))} L</div>
+        <div class="delta ${callTrend}">${callTrend==='up'?'▲':'▼'} vs last bucket</div>
+      </div>
+      <div class="card">
+        <div class="label">Put Change</div>
+        <div class="value">${fmt(Math.abs(s.putChange))} L</div>
+        <div class="delta ${putTrend}">${putTrend==='up'?'▲':'▼'} vs last bucket</div>
+      </div>
+      <div class="card">
+        <div class="label">PCR</div>
+        <div class="value">${fmt(s.pcr)}</div>
+        <div class="delta" style="color:var(--muted)">${s.pcr>1?'Put-heavy':'Call-heavy'}</div>
+      </div>
+      <div class="card maxpain">
+        <div class="label">Max Pain</div>
+        <div class="value">${mp}</div>
+        <div class="delta" style="color:var(--muted)">ATM ${s.atmStrike}</div>
+      </div>
+    `;
+
+    // chart
+    const maxVal = Math.max(...s.rows.map(r=>Math.max(r.callOI,r.putOI)));
+    const chart = document.getElementById('chartHost');
+    chart.innerHTML = s.rows.map(r=>{
+      const callPct = (r.callOI/maxVal*48).toFixed(1);
+      const putPct = (r.putOI/maxVal*48).toFixed(1);
+      const isAtm = r.strike === s.atmStrike;
+      const isMp = r.strike === mp;
+      return `<div class="strike-row ${isAtm?'atm':''} ${isMp?'maxpain-row':''}">
+        <div class="strike-label">${isMp?'◆ ':''}${r.strike}</div>
+        <div class="bar-track">
+          <div class="bar call" style="width:${callPct}%"></div>
+          <div class="bar put" style="width:${putPct}%"></div>
+          ${isMp?'<div class="maxpain-marker"></div>':''}
+        </div>
+      </div>`;
+    }).join('');
+
+    document.getElementById('rangeSub').textContent =
+      `Strikes ${s.rows[0].strike} – ${s.rows[s.rows.length-1].strike} · centered on ATM ${s.atmStrike} · lots in lakhs`;
+
+    // PCR gauge
+    const pcrPct = Math.min(100, (s.pcr/2)*100);
+    document.getElementById('pcrMarker').style.left = pcrPct + '%';
+    document.getElementById('pcrReadout').innerHTML = `<span style="color:var(--accent)">${fmt(s.pcr)}</span>`;
+  }
+
+  let bucketSeconds = 12*60;
+  function tickBucket(){
+    bucketSeconds--;
+    if(bucketSeconds<0) bucketSeconds = 15*60;
+    const m = Math.floor(bucketSeconds/60), sec = bucketSeconds%60;
+    document.getElementById('bucketTimer').textContent = `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+  }
+
+  function tickAll(){
+    Object.keys(INDICES).forEach(tick);
+    render();
+    document.getElementById('lastUpdated').textContent = 'Updated just now';
+  }
+
+  // Placeholder for wiring a real backend/proxy — currently unused by the simulation.
+  async function fetchLiveData(indexKey){
+    // Example shape once wired up:
+    // const res = await fetch('https://your-proxy.example.com/upstox/oi?symbol=' + indexKey);
+    // return await res.json();
+    return null;
+  }
+
+  render();
+  setInterval(tickAll, 4000);      // simulated "live" refresh (demo speed)
+  setInterval(tickBucket, 1000);
+})();
+</script>
+</body>
+</html>
